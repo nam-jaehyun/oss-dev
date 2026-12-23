@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "pre-push: running tests"
+.venv/bin/pytest -q || { echo "pre-push: tests failed, push aborted"; exit 1; }

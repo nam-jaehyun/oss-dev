@@ -1,0 +1,43 @@
+pipeline {
+    agent any
+    options { disableConcurrentBuilds() }
+    triggers { pollSCM('* * * * *') }          // 1분마다 저장소를 확인
+    stages {
+        stage('Build') {
+            steps {
+                sh 'python3 -m venv .venv && .venv/bin/python --version && .venv/bin/pip install -q -r requirements.txt'
+            }
+        }
+        stage('Test') {
+            steps {
+                sh '.venv/bin/pytest -q --cov=kvd --cov-report=xml:coverage.xml --junitxml=report.xml'
+            }
+            post { always { junit 'report.xml' } }
+        }
+        stage('SonarQube Analysis') {
+            steps {
+                script {
+                    def scanner = tool 'KvdScanner'
+                    withEnv(["SCANNER_HOME=${scanner}"]) {
+                        withSonarQubeEnv('LocalSonar') {
+                            sh '''
+                                python_version=$(.venv/bin/python -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+                                "$SCANNER_HOME/bin/sonar-scanner" "-Dsonar.python.version=$python_version"
+                            '''
+                        }
+                    }
+                }
+            }
+        }
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') { waitForQualityGate abortPipeline: true, webhookSecretId: 'sonar-webhook' }
+            }
+        }
+        stage('Load Test') {
+            steps {
+                sh '.venv/bin/python load_check.py --requests 1000 --max-p99-ms 20'
+            }
+        }
+    }
+}

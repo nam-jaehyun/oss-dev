@@ -1,0 +1,45 @@
+name: kvd13
+services:
+  gitrepo:
+    build:
+      context: .
+      target: gitserver
+    user: "${LAB_UID:?set LAB_UID}:${LAB_GID:?set LAB_GID}"
+    read_only: true
+    cap_drop: [ALL]
+    volumes:
+      - type: bind
+        source: ../repos
+        target: /repos
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [source]
+  jenkins:
+    build:
+      context: .
+      target: controller
+    container_name: jenkins
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+    networks: [default, source]
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube
+    ulimits:
+      nofile:
+        soft: 131072
+        hard: 131072
+      nproc: 8192
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+networks:
+  source:
+    internal: true
+volumes:
+  jenkins_home:
+  sonar_data:

@@ -1,0 +1,4 @@
+# 네트워크 측정용 이미지: ping, iperf3, tc
+FROM ubuntu:24.04
+RUN apt-get update && apt-get install -y --no-install-recommends iproute2 iputils-ping iperf3 \
+    && rm -rf /var/lib/apt/lists/*
